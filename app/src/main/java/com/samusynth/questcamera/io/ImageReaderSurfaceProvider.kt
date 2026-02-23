@@ -23,7 +23,9 @@ class ImageReaderSurfaceProvider(
     private val height: Int,
     imageFileDirPath: String,
     formatInfoFilePath: String,
-    private val bufferPoolSize: Int = 5
+    private val bufferPoolSize: Int = 5,
+    private var useJpegCompression: Boolean = true,
+    private var jpegQuality: Int = 90
 ): ISurfaceProvider, AutoCloseable {
     private val handlerThread = HandlerThread("ImageReaderBackground").apply {
         start()
@@ -118,6 +120,16 @@ class ImageReaderSurfaceProvider(
         Log.d(TAG, "Capture signal received - will save next frame")
     }
 
+    fun setJpegCompression(enabled: Boolean) {
+        useJpegCompression = enabled
+        Log.d(TAG, "JPEG compression enabled: $enabled")
+    }
+
+    fun setJpegQuality(quality: Int) {
+        jpegQuality = quality.coerceIn(0, 100)
+        Log.d(TAG, "JPEG quality set to: $jpegQuality")
+    }
+
     fun getLatestImageBytes(): ByteArray {
         val byteArray = bufferPool[latestBufferPoolIndex].copyOf()
         return nv12ByteArrayToJpeg(byteArray, width = width, height = height)
@@ -166,14 +178,20 @@ class ImageReaderSurfaceProvider(
         latestBufferPoolIndex = nextBufferPoolIndex
 
         // Save image data (we only reach here if capture was signaled)
-            val fileName = "${computeUnixTime(image.timestamp)}.yuv"
-            val file = File(directory, fileName)
+        val extension = if (useJpegCompression) "jpg" else "yuv"
+        val fileName = "${computeUnixTime(image.timestamp)}.$extension"
+        val file = File(directory, fileName)
 
-            saveExecutor.execute {
-                try {
+        saveExecutor.execute {
+            try {
+                if (useJpegCompression) {
+                    val jpegData = nv12ByteArrayToJpeg(data, width, height, jpegQuality)
+                    FileOutputStream(file).use { it.write(jpegData) }
+                } else {
                     BufferedOutputStream(FileOutputStream(file)).use { it.write(data) }
-                } catch (e: Exception) {
-                    e.printStackTrace()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
     }
@@ -226,11 +244,11 @@ class ImageReaderSurfaceProvider(
             return nv21
         }
 
-        private fun nv12ByteArrayToJpeg(nv12: ByteArray, width: Int, height: Int): ByteArray {
+        private fun nv12ByteArrayToJpeg(nv12: ByteArray, width: Int, height: Int, quality: Int = 95): ByteArray {
             val nv21 = convertNV12ToNV21(nv12, width, height)
             val yuvImage = YuvImage(nv21, ImageFormat.NV21, width, height, null)
             val output = ByteArrayOutputStream()
-            yuvImage.compressToJpeg(Rect(0, 0, width, height), 95, output)
+            yuvImage.compressToJpeg(Rect(0, 0, width, height), quality, output)
             return output.toByteArray()
         }
 

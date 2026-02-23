@@ -6,11 +6,12 @@ plugins {
 
 android {
     namespace = "com.samusynth.questcamera"
-    compileSdk = 34
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         minSdk = 29
-        targetSdk = 34
+        targetSdk = 36
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -37,7 +38,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
-    implementation(libs.material)
+    // implementation(libs.material)
     implementation(libs.ktx.serialization.json)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
